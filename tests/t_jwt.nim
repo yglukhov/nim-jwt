@@ -196,3 +196,39 @@ block malformed_pem_keys:
     doAssertRaises ValueError:
       discard token.verify(
         "-----BEGIN PUBLIC KEY-----\n!!!!\n-----END PUBLIC KEY-----", token.header.alg)
+
+block malformed_tokens:
+  const
+    hsHeader = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9" # {"alg":"HS256","typ":"JWT"}
+    claims = "eyJzdWIiOiIxMjMifQ" # {"sub":"123"}
+
+  # Empty signature must not crash verify
+  for (algorithm, publicKey) in [
+    ("RS256", rsPublicKey), ("RS384", rsPublicKey), ("RS512", rsPublicKey),
+    ("ES256", ec256PubKey), ("ES384", ec384PubKey), ("ES512", ec512PubKey),
+    ("HS256", "secret"),
+  ]:
+    let header = tokenWithAlg(algorithm).header.toBase64
+    let token = toJWT(header & "." & claims & ".")
+    doAssert token.signature.len == 0
+    doAssert not token.verify(publicKey, token.header.alg)
+
+  # Truncated signature
+  var truncated = signedRSToken("RS256")
+  truncated.signature.setLen(1)
+  doAssert not truncated.verify(rsPublicKey, RS256)
+
+  # Non-object header or claims
+  for s in ["W10.W10.AA", hsHeader & ".W10.AA", "W10." & claims & ".AA",
+            "MQ." & claims & ".AA", hsHeader & ".Im8i.AA"]:
+    doAssertRaises ValueError:
+      discard toJWT(s)
+
+  # Wrongly typed jti claim
+  doAssertRaises ValueError:
+    discard toJWT(hsHeader & ".eyJqdGkiOjF9.AA") # {"jti":1}
+
+  # alg none is never valid
+  let noneToken = toJWT("eyJhbGciOiJOT05FIiwidHlwIjoiSldUIn0." & claims & ".")
+  doAssert noneToken.header.alg == NONE
+  doAssert not noneToken.verify("", NONE)

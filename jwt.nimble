@@ -1,5 +1,5 @@
 # Package
-version       = "0.3"
+version       = "0.3.1"
 author        = "Yuriy Glukhov"
 description   = "JSON Web Tokens for Nim"
 license       = "MIT"

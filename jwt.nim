@@ -43,6 +43,9 @@ proc toJWT*(s: string): JWT =
     claimsJson = parseJson(decodeUrlSafeAsString(claimsB64))
     signature = decodeUrlSafe(parts[2])
 
+  checkJsonNodeKind(headerJson, JObject)
+  checkJsonNodeKind(claimsJson, JObject)
+
   JWT(
     headerB64: headerB64,
     claimsB64: claimsB64,
@@ -121,8 +124,8 @@ proc verifySignature*(data: string, signature: seq[byte], secret: string,
   of ES512:
     result = crypto.bearVerifyECPem(data, secret, signature, addr sha512Vtable, sha512SIZE)
 
-  else:
-    assert(false, "Not implemented")
+  of NONE:
+    result = false
 
 proc sign*(token: var JWT, secret: string) =
   assert token.signature.len == 0
